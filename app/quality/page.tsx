@@ -29,9 +29,9 @@ export default async function QualityPage() {
       <Metric label="Evidence spans" value={metrics.evidence_spans} /><Metric label="Low confidence" value={metrics.low_confidence_spans} bad={metrics.low_confidence_spans > 0} />
       <Metric label="Internal files" value={metrics.reconciled_files} /><Metric label="Legistar matched" value={metrics.legistar_matched_files} />
     </div></section>
-    <section><h2>Parser versions</h2><pre>{JSON.stringify(report.parserVersions, null, 2)}</pre></section>
-    <section><h2>Recent ingestion runs</h2><pre>{JSON.stringify(report.recentIngestionRuns, null, 2)}</pre></section>
-    {report.unresolvedRecordedNames.length > 0 && <section><h2>Unresolved recorded names</h2><pre>{JSON.stringify(report.unresolvedRecordedNames, null, 2)}</pre></section>}
+    <section><h2>Parser versions</h2><pre tabIndex={0}>{JSON.stringify(report.parserVersions, null, 2)}</pre></section>
+    <section><h2>Recent ingestion runs</h2><pre tabIndex={0}>{JSON.stringify(report.recentIngestionRuns, null, 2)}</pre></section>
+    {report.unresolvedRecordedNames.length > 0 && <section><h2>Unresolved recorded names</h2><pre tabIndex={0}>{JSON.stringify(report.unresolvedRecordedNames, null, 2)}</pre></section>}
   </main></div>;
 }
 

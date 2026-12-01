@@ -65,7 +65,7 @@ export default function ApiPage() {
             Send a complete natural-language question to receive one compact evidence bundle drawn
             from legislative files, page text, recorded votes, and relevant public comments.
           </p>
-          <pre><code>{`GET /api/query.md?q=How+many+housing+units+has+Connie+Chan+voted+against%3F+Which+addresses%3F`}</code></pre>
+          <pre tabIndex={0}><code>{`GET /api/query.md?q=How+many+housing+units+has+Connie+Chan+voted+against%3F+Which+addresses%3F`}</code></pre>
         </section>
 
         <section>
@@ -99,7 +99,7 @@ export default function ApiPage() {
             <code> /api/aggregates/housing</code> for unit mentions and addresses. Each response
             states its grouping rule and interpretation limits.
           </p>
-          <pre><code>{`GET /api/aggregates/housing?voter=Chan&position=no&from=2021&to=2026`}</code></pre>
+          <pre tabIndex={0}><code>{`GET /api/aggregates/housing?voter=Chan&position=no&from=2021&to=2026`}</code></pre>
         </section>
 
         <section>
@@ -108,7 +108,7 @@ export default function ApiPage() {
             <code>/api/snapshots</code> lists cursor-paginated JSON and NDJSON feeds.
             <code> /api/changes</code> is an append-only change feed. Both publish a schema version.
           </p>
-          <pre><code>{`GET /api/snapshots/recorded-positions?format=ndjson&limit=1000
+          <pre tabIndex={0}><code>{`GET /api/snapshots/recorded-positions?format=ndjson&limit=1000
 GET /api/changes?cursor=0&limit=250`}</code></pre>
         </section>
 
@@ -137,7 +137,7 @@ GET /api/changes?cursor=0&limit=250`}</code></pre>
             <code>limit</code><p>Optional. 1–50 results; defaults to 20.</p>
             <code>format</code><p>Optional. <code>json</code> or <code>md</code>.</p>
           </div>
-          <pre><code>{itemExample}</code></pre>
+          <pre tabIndex={0}><code>{itemExample}</code></pre>
           <p>
             Use <code>/api/items.md</code> for Markdown. A position is not automatically a stance:
             an Aye on “disapprove” opposes the underlying project, while an Aye on “table
@@ -157,17 +157,17 @@ GET /api/changes?cursor=0&limit=250`}</code></pre>
             <code>from / to</code><p>Optional inclusive year range, 1996–2026.</p>
             <code>limit</code><p>Optional. 1–50 results; defaults to 20.</p>
           </div>
-          <pre><code>{commentExample}</code></pre>
+          <pre tabIndex={0}><code>{commentExample}</code></pre>
         </section>
 
         <section>
           <h2>JSON</h2>
-          <pre><code>{jsonExample}</code></pre>
+          <pre tabIndex={0}><code>{jsonExample}</code></pre>
         </section>
 
         <section>
           <h2>Markdown for any model</h2>
-          <pre><code>{markdownExample}</code></pre>
+          <pre tabIndex={0}><code>{markdownExample}</code></pre>
           <p>
             The interface is provider-neutral. Markdown can also be requested from <code>/api/search</code> using
             <code> Accept: text/markdown</code> or <code>?format=md</code>.

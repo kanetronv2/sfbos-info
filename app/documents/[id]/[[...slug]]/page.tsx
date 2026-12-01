@@ -149,15 +149,15 @@ export default async function DocumentEvidencePage({ params }: EvidencePageProps
             </div>
             <div className="structured-item-list">
               {document.items.map((item) => (
-                <details key={item.id} id={`file-${item.fileNumber}`} className="structured-item">
-                  <summary>
+                <article key={item.id} id={`file-${item.fileNumber}`} className="structured-item">
+                  <header className="structured-header">
                     <div className="structured-item-meta">
                       <span>FILE {item.fileNumber}</span>
                       <a
-                        href={officialSourcePage(document.officialUrl, item.startPage)}
+                        href={document.sourceFormat === "pdf" ? officialSourcePage(document.officialUrl, item.startPage) : document.officialUrl}
                         target="_blank"
                         rel="noreferrer"
-                        aria-label={`Open ${pageRange(item.startPage, item.endPage)} in the official PDF`}
+                        aria-label={document.sourceFormat === "pdf" ? `Open ${pageRange(item.startPage, item.endPage)} in the official PDF` : "Open official HTML record"}
                       >
                         SOURCE {pageRange(item.startPage, item.endPage)} ↗
                       </a>
@@ -165,14 +165,16 @@ export default async function DocumentEvidencePage({ params }: EvidencePageProps
                     <strong>
                       <a
                         className="structured-source-link"
-                        href={officialSourcePage(document.officialUrl, item.startPage)}
+                        href={document.sourceFormat === "pdf" ? officialSourcePage(document.officialUrl, item.startPage) : document.officialUrl}
                         target="_blank"
                         rel="noreferrer"
                       >
                         {item.title} <span aria-hidden="true">↗</span>
                       </a>
                     </strong>
-                  </summary>
+                  </header>
+                  <details>
+                    <summary aria-label={`Record details for file ${item.fileNumber}`}>Record details</summary>
                   <p className="structured-provenance">
                     Extraction confidence: {item.extractionConfidence === null ? "not scored" : `${Math.round(item.extractionConfidence * 100)}%`}
                     {item.parserVersion ? ` · parser ${item.parserVersion}` : ""}
@@ -202,7 +204,8 @@ export default async function DocumentEvidencePage({ params }: EvidencePageProps
                   ) : (
                     <p className="no-recorded-vote">No recorded roll call was parsed for this item.</p>
                   )}
-                </details>
+                  </details>
+                </article>
               ))}
             </div>
           </section>

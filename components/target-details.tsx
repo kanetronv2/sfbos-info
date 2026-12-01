@@ -8,8 +8,9 @@ export function TargetDetails() {
       const id = decodeURIComponent(window.location.hash.slice(1));
       if (!id.startsWith("file-")) return;
       const target = document.getElementById(id);
-      if (!(target instanceof HTMLDetailsElement)) return;
-      target.open = true;
+      const details = target?.querySelector("details");
+      if (!target || !details) return;
+      details.open = true;
       window.requestAnimationFrame(() => target.scrollIntoView({ block: "center" }));
     }
 
