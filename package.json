@@ -18,11 +18,13 @@
     "db:legacy-text": "node --env-file=.env.local scripts/ingest-legacy-text.mjs",
     "test:infra": "node scripts/smoke.mjs",
     "test:model-flow": "node scripts/model-flow.mjs",
-    "test:search": "node scripts/search-eval.mjs"
+    "test:search": "node scripts/search-eval.mjs",
+    "test:search:semantic": "node scripts/search-semantic-eval.mjs"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.1.0",
     "@next/third-parties": "^16.3.2",
+    "@vercel/oidc": "^3.8.5",
     "next": "16.3.2",
     "react": "19.2.8",
     "react-dom": "19.2.8"

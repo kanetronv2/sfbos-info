@@ -1,4 +1,6 @@
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
+CREATE EXTENSION IF NOT EXISTS vector;
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
 CREATE TABLE IF NOT EXISTS documents (
   id bigserial PRIMARY KEY,
@@ -404,6 +406,17 @@ CREATE TABLE IF NOT EXISTS semantic_embeddings (
   updated_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (entity_type, entity_key, model)
 );
+
+ALTER TABLE semantic_embeddings ALTER COLUMN embedding DROP NOT NULL;
+ALTER TABLE semantic_embeddings ADD COLUMN IF NOT EXISTS embedding_vector vector(256);
+ALTER TABLE semantic_embeddings ADD COLUMN IF NOT EXISTS embedding_vector_1024 vector(1024);
+
+CREATE INDEX IF NOT EXISTS semantic_embeddings_vector_hnsw_idx
+  ON semantic_embeddings USING hnsw (embedding_vector vector_cosine_ops);
+
+CREATE INDEX IF NOT EXISTS semantic_embeddings_vector_1024_hnsw_idx
+  ON semantic_embeddings USING hnsw (embedding_vector_1024 vector_cosine_ops);
+
 
 CREATE TABLE IF NOT EXISTS search_entities (
   id bigserial PRIMARY KEY,

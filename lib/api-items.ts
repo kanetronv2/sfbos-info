@@ -125,6 +125,7 @@ function toMarkdown(response: LegislativeItemResponse) {
     "# San Francisco Board of Supervisors legislative-item search",
     "",
     `- Query: \`${escapeInline(response.query)}\``,
+    response.correction ? `- Spelling correction: \`${escapeInline(response.correction)}\`` : null,
     `- Voter: ${response.filters.voter ? `\`${escapeInline(response.filters.voter)}\`` : "any"}`,
     `- Position: ${response.filters.position ?? "any"}`,
     `- Final actions only: ${response.filters.final ? "yes" : "no"}`,

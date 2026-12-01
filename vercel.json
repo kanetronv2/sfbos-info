@@ -4,6 +4,10 @@
     {
       "path": "/api/cron/discover",
       "schedule": "*/15 * * * *"
+    },
+    {
+      "path": "/api/cron/embed",
+      "schedule": "*/15 * * * *"
     }
   ]
 }

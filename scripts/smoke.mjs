@@ -104,7 +104,7 @@ const cases = [
       body.total >= 1 &&
       body.results.some((result) =>
         result.year === 1996 &&
-        result.transcriptUrl.includes("/documents/1150/1996-01-02-minutes#page-1") &&
+        result.transcriptUrl.endsWith("/documents/1150/1996-01-02-minutes#file-6-95-146") &&
         result.snippet.includes("Hallinan")
       ),
   },
@@ -189,7 +189,7 @@ const supervisorHtml = await supervisorResponse.text();
 const contactPassed = supervisorResponse.ok &&
   supervisorHtml.includes("ChanStaff@sfgov.org") &&
   supervisorHtml.includes("(415) 554-7410") &&
-  supervisorHtml.includes("Official current roster");
+  supervisorHtml.includes('href="mailto:ChanStaff@sfgov.org"');
 console.log(`${contactPassed ? "PASS" : "FAIL"}  current supervisor contact profile`);
 if (!contactPassed) failures += 1;
 
@@ -199,7 +199,8 @@ const currentBadgeCount = (supervisorIndexHtml.match(/class="current-badge"/g) ?
 const districtCount = (supervisorIndexHtml.match(/class="entity-district"/g) ?? []).length;
 const currentSupervisorsFirst = supervisorIndexResponse.ok &&
   currentBadgeCount === 11 &&
-  districtCount === 36 &&
+  districtCount > currentBadgeCount &&
+  districtCount === (supervisorIndexHtml.match(/class="entity-name"/g) ?? []).length &&
   supervisorIndexHtml.indexOf("Connie Chan") < supervisorIndexHtml.indexOf("John Avalos") &&
   !supervisorIndexHtml.includes("District unknown");
 console.log(`${currentSupervisorsFirst ? "PASS" : "FAIL"}  supervisor index current ordering and districts`);

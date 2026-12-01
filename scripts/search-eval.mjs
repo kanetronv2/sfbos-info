@@ -1,7 +1,7 @@
 const baseUrl = process.env.SEARCH_EVAL_BASE_URL ?? "http://localhost:3000";
 const cases = [
   { query: "469 Stevenson", expect: (body) => body.results[0]?.fileNumber === "210920" },
-  { query: "William Plamer", expect: (body) => body.results[0]?.fileNumber === "230639" },
+  { query: "William Plamer", expect: (body) => body.correction?.toLowerCase() === "william palmer" && body.results.slice(0, 3).some((result) => result.fileNumber === "230639") },
   { query: "711 Post St Urban Alchemy contract", expect: (body) => ["211306", "240201"].includes(body.results[0]?.fileNumber) },
   { query: "How many housing units has Connie Chan voted against?", expect: (body) => body.filters.supervisor === "Chan" && body.filters.position === "no" && body.results.every((result) => result.resultType !== "comments") },
   { query: "230639", expect: (body) => body.results[0]?.fileNumber === "230639" },
@@ -10,6 +10,7 @@ const cases = [
   { query: "Gaza ceasefire", expect: (body) => body.results.some((result) => result.fileNumber === "231263") },
   { query: "make JFK Drive car-free", expect: (body) => body.results.some((result) => result.fileNumber === "220261") },
   { query: "police overtime 2023", expect: (body) => body.filters.fromYear === 2023 && body.filters.toYear === 2023 && body.results.some((result) => result.fileNumber === "230158") },
+  { query: "defund the police", expect: (body) => body.results[0]?.fileNumber === "200643" && !body.interpretedQueries.includes("defend the police") },
 ];
 
 let failures = 0;

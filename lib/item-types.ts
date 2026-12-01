@@ -61,6 +61,7 @@ export interface LegislativeItemResult {
 
 export interface LegislativeItemResponse {
   query: string;
+  correction?: string | null;
   filters: {
     voter: string | null;
     position: VotePosition | null;

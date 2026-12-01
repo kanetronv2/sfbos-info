@@ -1,9 +1,9 @@
 import { neon } from "@neondatabase/serverless";
 import { searchPublicComments } from "./comment-search";
 import { documentFileUrl, documentMarkdownExcerptUrl } from "./document-url";
-import { retrieveSemanticReferences } from "./embeddings";
+import { retrieveSemanticItemReferences } from "./embeddings";
 import { extractItemFacts } from "./item-extraction";
-import { searchLegislativeItems } from "./item-search";
+import { itemScopeConditions, searchLegislativeItems, type ItemScope } from "./item-search";
 import { searchDocuments } from "./search";
 import { interpretSearchQuestion } from "./search-intent";
 import type { DocumentKind, SearchResponse, SearchResult, SearchResultType } from "./types";
@@ -32,23 +32,24 @@ export async function searchAllRecords(options: UnifiedSearchOptions): Promise<S
   const position = options.position ?? intent.recordedPosition;
   const final = options.final || intent.finalOnly;
   const requestedType = options.type;
+  const voterKey = supervisor?.trim().split(/\s+/).at(-1)?.toLowerCase() ?? null;
+  const requireVote = requestedType === "votes" || (requestedType === "all" && intent.voteIntent);
+  const voteFiltered = Boolean(voterKey || position || final || requireVote);
+  const itemScope: ItemScope = { voterKey, position, final, fromYear, toYear, requireVote };
   const candidateLimit = Math.min(50, Math.max(options.limit * 2, 24));
 
-  const includeItems = requestedType === "all" || requestedType === "legislation" || requestedType === "votes";
-  const includeComments = requestedType === "comments" || (requestedType === "all" && (!intent.voteIntent || intent.commentIntent));
-  const includePages = requestedType === "all" || requestedType === "pages";
+  const includeItems = options.kind !== "agenda" && ["all", "legislation", "votes"].includes(requestedType);
+  const includeComments = !voteFiltered && options.kind !== "agenda" && ["all", "comments"].includes(requestedType);
+  const includePages = !voteFiltered && ["all", "pages"].includes(requestedType);
+  const exactFile = /^#?\d{6}$/.test(searchQuery);
 
   const [items, comments, pages, semantic, entityMatches] = await Promise.all([
     includeItems
       ? searchLegislativeItems({
           query: searchQuery,
           voter: supervisor,
-          voterKey: supervisor?.toLowerCase() ?? null,
-          position,
-          final,
+          ...itemScope,
           groupBy: "file",
-          fromYear,
-          toYear,
           limit: candidateLimit,
         })
       : null,
@@ -66,16 +67,16 @@ export async function searchAllRecords(options: UnifiedSearchOptions): Promise<S
           mode: "lexical",
         })
       : null,
-    options.mode === "hybrid"
-      ? retrieveSemanticReferences(searchQuery, ["legislative-item"], candidateLimit)
+    options.mode === "hybrid" && includeItems && !voteFiltered && !exactFile
+      ? retrieveSemanticItemReferences(searchQuery, itemScope, candidateLimit)
       : Promise.resolve({ references: [], model: null, fallbackReason: null }),
     includeItems ? searchEntityMatches(searchQuery, candidateLimit) : Promise.resolve(new Map<string, string[]>()),
   ]);
 
   const itemResults = (items?.results ?? []).map((item): SearchResult => {
-    const matchingRollCall = chooseRollCall(item.rollCalls, supervisor, position, final);
-    const recordedPosition = matchingRollCall && supervisor
-      ? findRecordedPosition(matchingRollCall, supervisor)
+    const matchingRollCall = chooseRollCall(item.rollCalls, voterKey, position, final);
+    const recordedPosition = matchingRollCall && voterKey
+      ? findRecordedPosition(matchingRollCall, voterKey)
       : undefined;
     return {
       id: `legislation:${item.fileNumber}`,
@@ -133,7 +134,7 @@ export async function searchAllRecords(options: UnifiedSearchOptions): Promise<S
 
   const lexical = [...itemResults, ...commentResults, ...pageResults];
   const semanticCandidates = semantic.references.length
-    ? await loadSemanticItemCandidates(semantic.references.map((reference) => reference.entityKey))
+    ? await loadSemanticItemCandidates(semantic.references.map((reference) => reference.entityKey), itemScope)
     : [];
   const merged = mergeRankings(lexical, semanticCandidates, semantic.references, requestedType, options.limit);
   const facets = {
@@ -166,7 +167,7 @@ export async function searchAllRecords(options: UnifiedSearchOptions): Promise<S
       housingIntent: intent.housingIntent,
     },
     facets,
-    correction: null,
+    correction: items?.correction ?? null,
     total: requestedType === "all"
       ? (items?.total ?? 0) + (comments?.total ?? 0) + (pages?.total ?? 0)
       : requestedType === "comments"
@@ -197,7 +198,11 @@ function chooseRollCall(
 ) {
   return rollCalls.find((rollCall) => {
     if (final && !rollCall.isFinal) return false;
-    if (!supervisor) return true;
+    if (!supervisor) {
+      if (!position) return true;
+      const names = { aye: rollCall.ayes, no: rollCall.noes, absent: rollCall.absent, excused: rollCall.excused };
+      return names[position].length > 0;
+    }
     const recorded = findRecordedPosition(rollCall, supervisor);
     return recorded && (!position || recorded === position);
   }) ?? rollCalls.find((rollCall) => rollCall.isFinal) ?? rollCalls[0];
@@ -252,18 +257,22 @@ function mergeRankings(
     .map(({ fusionScore, ...result }) => ({ ...result, score: fusionScore }));
 }
 
-async function loadSemanticItemCandidates(ids: string[]): Promise<SearchResult[]> {
+async function loadSemanticItemCandidates(ids: string[], scope: ItemScope): Promise<SearchResult[]> {
   if (!process.env.DATABASE_URL || !ids.length) return [];
   const sql = neon(process.env.DATABASE_URL);
+  const params: unknown[] = [ids];
+  const conditions = itemScopeConditions(scope, params).join(" AND ");
   const rows = await sql.query(
-    `SELECT i.id::text, i.document_id::text, d.meeting_date::text, d.year, i.file_number,
+    `SELECT DISTINCT ON (i.file_number)
+            i.id::text, i.document_id::text, d.meeting_date::text, d.year, i.file_number,
             i.title, i.matter, i.content, i.start_page, i.end_page, d.official_url
      FROM legislative_items i JOIN documents d ON d.id = i.document_id
-     WHERE i.id::text = ANY($1::text[])`,
-    [ids],
+     WHERE i.file_number = ANY($1::text[]) AND ${conditions}
+     ORDER BY i.file_number, d.meeting_date DESC, i.ordinal DESC`,
+    params,
   );
   return rows.map((row) => ({
-    id: `legislation:item:${row.id}`,
+    id: `legislation:item:${row.file_number}`,
     resultType: "legislation" as const,
     meetingDate: row.meeting_date as string,
     year: Number(row.year),

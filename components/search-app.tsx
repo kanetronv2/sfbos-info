@@ -5,7 +5,10 @@ import { SiteHeader } from "@/components/site-header";
 import { supervisorNames } from "@/lib/search-intent";
 import type { SearchResponse, SearchResult, SearchResultType } from "@/lib/types";
 
-const examples = ["469 Stevenson", "William Palmer", "Fentanyl", "Urban Alchemy", "Defund the Police"];
+const examples = ["469 Stevenson", "William Palmer", "Drugs", "Urban Alchemy", "Reparations", "Defund the Police"];
+const DEFAULT_FROM_YEAR = "2012";
+const EARLIEST_ARCHIVE_YEAR = 1996;
+const LATEST_ARCHIVE_YEAR = 2026;
 const tabs: Array<{ value: SearchResultType; label: string }> = [
   { value: "all", label: "All" }, { value: "legislation", label: "Legislation" },
   { value: "votes", label: "Votes" }, { value: "comments", label: "Public comments" },
@@ -16,7 +19,7 @@ interface FilterState {
   type: SearchResultType; from: string; to: string; supervisor: string;
   position: string; final: boolean;
 }
-const defaultFilters: FilterState = { type: "all", from: "", to: "", supervisor: "", position: "", final: false };
+const defaultFilters: FilterState = { type: "all", from: DEFAULT_FROM_YEAR, to: "", supervisor: "", position: "", final: false };
 
 export function SearchApp() {
   const [query, setQuery] = useState("");
@@ -33,7 +36,7 @@ export function SearchApp() {
       const initialQuery = parameters.get("q") ?? "";
       const initialFilters: FilterState = {
         type: parseType(parameters.get("type")),
-        from: parameters.get("from") ?? parameters.get("year") ?? "",
+        from: parameters.get("from") || parameters.get("year") || DEFAULT_FROM_YEAR,
         to: parameters.get("to") ?? parameters.get("year") ?? "",
         supervisor: parameters.get("supervisor") ?? parameters.get("voter") ?? "",
         position: parameters.get("position") ?? "",
@@ -101,7 +104,7 @@ export function SearchApp() {
             <kbd>/</kbd><button type="submit" disabled={loading || !query.trim()}>{loading ? "Searching" : "Search"}<span aria-hidden="true">↵</span></button>
           </div>
           <div className="filters search-filters">
-            <label><span>From</span><select value={filters.from} onChange={(event) => updateFilter("from", event.target.value)}><option value="">2012</option>{years().map((year) => <option key={year} value={year}>{year}</option>)}</select></label>
+            <label><span>From</span><select value={filters.from} onChange={(event) => updateFilter("from", event.target.value)}>{years().map((year) => <option key={year} value={year}>{year}</option>)}</select></label>
             <label><span>To</span><select value={filters.to} onChange={(event) => updateFilter("to", event.target.value)}><option value="">2026</option>{years().map((year) => <option key={year} value={year}>{year}</option>)}</select></label>
             <label><span>Supervisor</span><select value={filters.supervisor} onChange={(event) => updateFilter("supervisor", event.target.value)}><option value="">Any</option>{supervisorNames.map((name) => <option key={name} value={name}>{name}</option>)}</select></label>
             <label><span>Vote</span><select value={filters.position} onChange={(event) => updateFilter("position", event.target.value)}><option value="">Any</option><option value="aye">Aye</option><option value="no">No</option><option value="absent">Absent</option><option value="excused">Excused</option></select></label>
@@ -118,6 +121,7 @@ export function SearchApp() {
           return <button key={tab.value} type="button" role="tab" aria-selected={filters.type === tab.value} className={filters.type === tab.value ? "active" : ""} onClick={() => chooseTab(tab.value)}>{tab.label}{count !== null ? <span>{count}</span> : null}</button>;
         })}</div>
         <div className="results-meta"><p><strong>{response.total}</strong> record{response.total === 1 ? "" : "s"} matched <code>{response.query}</code></p><a href={markdownUrl(response.query, filters)}>VIEW AS MARKDOWN ↗</a></div>
+        {response.correction && <div className="query-interpretation">Corrected spelling to <code>{response.correction}</code>. The original query was preserved.</div>}
         {response.intent?.searchQuery && response.intent.searchQuery !== response.query && <div className="query-interpretation">Interpreted as <code>{response.intent.searchQuery}</code>{response.filters.supervisor ? <> · Supervisor <strong>{response.filters.supervisor}</strong></> : null}{response.filters.position ? <> · Recorded <strong>{response.filters.position.toUpperCase()}</strong></> : null}</div>}
         {response.source === "preview" && <div className="preview-notice">Preview index: connect <code>DATABASE_URL</code> and run the ingester for the complete archive.</div>}
         {response.results.length === 0 ? <div className="empty-state"><span>0x00</span><h2>No matching records.</h2><p>Try fewer terms or remove a filter.</p></div> : <ol className="result-list">{response.results.map((result, index) => <ResultRow key={result.id} result={result} index={index} query={response.intent?.searchQuery ?? response.query} />)}</ol>}
@@ -165,7 +169,7 @@ function facetCount(response: SearchResponse, type: SearchResultType) {
   return type === "all" ? response.returned : response.facets?.[type] ?? 0;
 }
 function parseType(value: string | null): SearchResultType { return value && ["all", "legislation", "votes", "comments", "pages"].includes(value) ? value as SearchResultType : "all"; }
-function years() { return Array.from({ length: 15 }, (_, index) => 2026 - index); }
+function years() { return Array.from({ length: LATEST_ARCHIVE_YEAR - EARLIEST_ARCHIVE_YEAR + 1 }, (_, index) => LATEST_ARCHIVE_YEAR - index); }
 function formatDate(value: string) { return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).format(new Date(`${value}T00:00:00Z`)); }
 function humanize(value: string) { return value.replace(/-/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase()); }
 function shorten(value: string, length: number) { const clean = value.replace(/\s+/g, " ").trim(); return clean.length > length ? `${clean.slice(0, length).replace(/\s+\S*$/, "")}…` : clean; }

@@ -13,7 +13,8 @@ export async function GET(request: Request, { params }: DocumentMarkdownRoutePro
   if (!document) return new Response("# Document not found\n", { status: 404, headers: markdownHeaders() });
 
   const requestedPages = new URL(request.url).searchParams.get("pages");
-  const pageNumbers = parsePageSelection(requestedPages, document.pageCount);
+  const lastPageNumber = document.pages.at(-1)?.pageNumber ?? 0;
+  const pageNumbers = parsePageSelection(requestedPages, lastPageNumber);
   if (requestedPages && !pageNumbers) {
     return new Response(
       `# Invalid page selection\n\nUse a page number or inclusive range such as \`pages=5-7\`. This document has ${document.pageCount} pages.\n`,
@@ -87,8 +88,8 @@ function toMarkdown(
           `- Vote ${rollCall.sequence}: ${rollCall.actionType}${rollCall.isFinal ? ", likely final" : ""}`,
           `  - Action: ${normalizeWhitespace(rollCall.action) || "Action text unavailable."}`,
         );
-        if (rollCall.ayes.length) lines.push(`  - Ayes: ${rollCall.ayes.join(", ")}`);
-        if (rollCall.noes.length) lines.push(`  - Noes: ${rollCall.noes.join(", ")}`);
+        lines.push(`  - Ayes: ${rollCall.ayes.join(", ") || "None"}`);
+        lines.push(`  - Noes: ${rollCall.noes.join(", ") || "None"}`);
         if (rollCall.absent.length) lines.push(`  - Absent: ${rollCall.absent.join(", ")}`);
         if (rollCall.excused.length) lines.push(`  - Excused: ${rollCall.excused.join(", ")}`);
       }

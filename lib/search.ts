@@ -96,8 +96,8 @@ export async function searchDocuments(options: SearchOptions): Promise<SearchRes
         FROM legislative_items i
         WHERE i.document_id = p.document_id
           AND p.page_number BETWEEN i.start_page AND i.end_page
+          AND i.direct_search_vector @@ (${queryExpression})
         ORDER BY
-          CASE WHEN i.direct_search_vector @@ (${queryExpression}) THEN 0 ELSE 1 END,
           ts_rank_cd(i.direct_search_vector, (${queryExpression}), 32) DESC,
           i.ordinal
         LIMIT 1

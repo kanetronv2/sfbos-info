@@ -32,7 +32,7 @@ const focusedResponse = await fetch(focusedUrl);
 const focusedText = await focusedResponse.text();
 assert(focusedResponse.ok, `focused Markdown returned ${focusedResponse.status}`);
 assert(focusedResponse.headers.get("content-type")?.includes("text/markdown"), "focused evidence is not Markdown");
-assert(focusedText.includes("Authoritative City PDF"), "focused evidence has no authoritative source link");
+assert(focusedText.includes(`](${firstResult.officialUrl})`), "focused evidence has no authoritative source link");
 assert(focusedText.includes("## Extracted text"), "focused evidence has no extracted text");
 
 const markdownQueryUrl = new URL("/api/query.md", baseUrl);

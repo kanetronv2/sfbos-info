@@ -6,6 +6,12 @@ export interface ExpandedQuery {
 
 const aliases: Array<{ pattern: RegExp; queries: string[] }> = [
   {
+    pattern: /\bdefund(?:ed|ing)?\s+(?:the\s+)?police\b/i,
+    queries: [
+      '"Redirect Resources from the San Francisco Police Department to the Black Community"',
+    ],
+  },
+  {
     pattern: /\b(?:killer|armed) robots?\b|\blethal force\b/i,
     queries: ['robot "deadly force"', 'robots "deadly force option"'],
   },

@@ -8,7 +8,7 @@ export const supervisorNames = [
   "Avalos", "Breed", "Brown", "Campos", "Chan", "Christensen", "Chiu", "Chu", "Cohen",
   "Dorsey", "Elsbernd", "Engardio", "Farrell", "Fewer", "Fielder", "Haney", "Kim", "Mahmood",
   "Mandelman", "Mar", "Melgar", "Olague", "Peskin", "Preston", "Ronen", "Safai", "Sauter",
-  "Sheehy", "Stefani", "Tang", "Walton", "Wiener", "Yee",
+  "Sheehy", "Sherrill", "Stefani", "Tang", "Walton", "Wiener", "Wong", "Chen", "Yee",
 ] as const;
 
 export interface SearchIntent {
@@ -27,7 +27,7 @@ export interface SearchIntent {
 export function interpretSearchQuestion(question: string): SearchIntent {
   const withoutUrl = question.replace(/https?:\/\/\S+/gi, " ");
   const voter = supervisorNames.find((name) => new RegExp(`\\b${name}\\b`, "i").test(withoutUrl)) ?? null;
-  const years = [...withoutUrl.matchAll(/\b(20\d{2})\b/g)]
+  const years = [...withoutUrl.matchAll(/\b(19\d{2}|20\d{2})\b/g)]
     .map((match) => Number(match[1]))
     .filter((year) => year >= MIN_ARCHIVE_YEAR && year <= MAX_ARCHIVE_YEAR);
   const housingIntent = /\b(?:housing|dwelling|residential)\s+units?\b|\bhousing\b/i.test(withoutUrl);
@@ -51,7 +51,7 @@ export function interpretSearchQuestion(question: string): SearchIntent {
     searchQuery = withoutUrl
       .replace(voter ? new RegExp(`\\b${voter}\\b`, "gi") : /$^/, " ")
       .replace(/\b(?:how|many|much|what|when|where|which|who|why|did|does|has|have|use|find|show|tell|vote|voted|against|support|supported|oppose|opposed|final|finally)\b/gi, " ")
-      .replace(/\b20\d{2}\b/g, " ")
+      .replace(/\b(?:19|20)\d{2}\b/g, (year) => years.includes(Number(year)) ? " " : year)
       .replace(/[^\p{L}\p{N}'"#.-]+/gu, " ")
       .replace(/\s+/g, " ")
       .trim();

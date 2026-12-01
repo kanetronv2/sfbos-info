@@ -49,6 +49,15 @@ export default async function SupervisorsPage() {
           Recorded positions parsed from official minutes. Counts describe appearances in roll calls,
           not policy positions or support for the underlying legislation.
         </p>
+        <a
+          className="supervisor-finder"
+          href="https://growsf.org/sf-district-supervisor-map/"
+          target="_blank"
+          rel="noreferrer"
+        >
+          <span>DON&apos;T KNOW YOUR DISTRICT?</span>
+          <strong>Who&apos;s my Supervisor? ↗</strong>
+        </a>
         <ol className="entity-list">
           {supervisors.map((supervisor) => (
             <li key={supervisor.slug} className={supervisor.active ? "is-current" : undefined}>

@@ -112,7 +112,7 @@ function errorResponse(message: string, markdown: boolean) {
 function publicHeaders() {
   return {
     "Access-Control-Allow-Origin": "*",
-    "Cache-Control": "public, s-maxage=300, stale-while-revalidate=3600",
+    "Cache-Control": "public, s-maxage=300, stale-while-revalidate=60",
     "X-Robots-Tag": "noindex, follow",
   };
 }
@@ -139,6 +139,7 @@ function toMarkdown(response: SearchResponse) {
     "# San Francisco Board of Supervisors search",
     "",
     `- Query: \`${escapeInline(response.query)}\``,
+    response.correction ? `- Spelling correction: \`${escapeInline(response.correction)}\`` : null,
     response.interpretedQueries.length
       ? `- Also interpreted as: ${response.interpretedQueries.map((query) => `\`${escapeInline(query)}\``).join(", ")}`
       : null,

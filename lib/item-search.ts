@@ -13,6 +13,7 @@ import type {
 } from "./item-types";
 
 interface ItemSearchOptions {
+  requireVote?: boolean;
   query: string;
   voter: string | null;
   voterKey: string | null;
@@ -63,6 +64,41 @@ const positionColumns: Record<VotePosition, string> = {
   excused: "excused",
 };
 
+export type ItemScope = Pick<ItemSearchOptions, "voterKey" | "position" | "final" | "fromYear" | "toYear" | "requireVote">;
+
+/**
+ * Conditions on `legislative_items i` and `documents d` that every retrieval path must apply.
+ * Appends the values it binds to `params`.
+ */
+export function itemScopeConditions(options: ItemScope, params: unknown[]): string[] {
+  params.push(options.fromYear, options.toYear);
+  const filters = [`d.year BETWEEN $${params.length - 1} AND $${params.length}`];
+
+  if (options.voterKey || options.final || options.position || options.requireVote) {
+    const rollCallFilters: string[] = ["rc.item_id = i.id"];
+    if (options.final) {
+      rollCallFilters.push(`rc.action !~ 'FIRST READING' AND rc.action ~ '(FINALLY PASSED|\\mADOPTED\\M|\\mAPPROVED\\M)'`);
+    }
+    if (options.position && !options.voterKey) {
+      rollCallFilters.push(`cardinality(rc.${positionColumns[options.position]}) > 0`);
+    }
+    if (options.voterKey) {
+      params.push(options.voterKey.toLowerCase());
+      const voterPosition = params.length;
+      const arrays = options.position
+        ? `rc.${positionColumns[options.position]}`
+        : "rc.ayes || rc.noes || rc.absent || rc.excused";
+      rollCallFilters.push(`EXISTS (
+        SELECT 1 FROM unnest(${arrays}) AS recorded_name
+        WHERE lower(recorded_name) = $${voterPosition}
+      )`);
+    }
+    filters.push(`EXISTS (SELECT 1 FROM roll_calls rc WHERE ${rollCallFilters.join(" AND ")})`);
+  }
+
+  return filters;
+}
+
 export async function searchLegislativeItems(
   options: ItemSearchOptions,
 ): Promise<LegislativeItemResponse> {
@@ -80,15 +116,13 @@ export async function searchLegislativeItems(
 
   const sql = neon(process.env.DATABASE_URL);
   const queryVariants = expanded.searchQueries;
-  const params: Array<string | number> = [...queryVariants];
+  const params: unknown[] = [...queryVariants];
   const queryExpression = queryVariants
     .map((_, index) => `websearch_to_tsquery('english', $${index + 1})`)
     .join(" || ");
 
-  params.push(options.fromYear, options.toYear, options.query.toLowerCase());
-  const fromPosition = queryVariants.length + 1;
-  const toPosition = queryVariants.length + 2;
-  const originalQueryPosition = queryVariants.length + 3;
+  params.push(options.query.toLowerCase());
+  const originalQueryPosition = params.length;
   const normalizedFileNumber = options.query.replace(/^.*?#?(\d{6}).*$/, "$1");
   const hasFileNumber = /^\d{6}$/.test(normalizedFileNumber);
   const filters = [
@@ -96,27 +130,8 @@ export async function searchLegislativeItems(
       i.direct_search_vector @@ (${queryExpression})
       ${hasFileNumber ? `OR i.file_number = '${normalizedFileNumber}'` : ""}
     )`,
-    `d.year BETWEEN $${fromPosition} AND $${toPosition}`,
+    ...itemScopeConditions(options, params),
   ];
-
-  if (options.voterKey || options.final) {
-    const rollCallFilters: string[] = ["rc.item_id = i.id"];
-    if (options.final) {
-      rollCallFilters.push(`rc.action !~ 'FIRST READING' AND rc.action ~ '(FINALLY PASSED|\\mADOPTED\\M|\\mAPPROVED\\M)'`);
-    }
-    if (options.voterKey) {
-      params.push(options.voterKey.toLowerCase());
-      const voterPosition = params.length;
-      const arrays = options.position
-        ? `rc.${positionColumns[options.position]}`
-        : "rc.ayes || rc.noes || rc.absent || rc.excused";
-      rollCallFilters.push(`EXISTS (
-        SELECT 1 FROM unnest(${arrays}) AS recorded_name
-        WHERE lower(recorded_name) = $${voterPosition}
-      )`);
-    }
-    filters.push(`EXISTS (SELECT 1 FROM roll_calls rc WHERE ${rollCallFilters.join(" AND ")})`);
-  }
 
   const groupExpression = {
     none: "i.id::text",
@@ -246,6 +261,7 @@ export async function searchLegislativeItems(
       return {
         ...corrected,
         query: options.query,
+        correction: correctedQuery,
         interpretedQueries: [correctedQuery, ...corrected.interpretedQueries].filter((value, index, values) => values.indexOf(value) === index),
       };
     }
@@ -303,27 +319,57 @@ async function correctSpelling(query: string) {
   if (!process.env.DATABASE_URL) return null;
   const sql = neon(process.env.DATABASE_URL);
   const tokens = query.split(/\s+/).filter(Boolean);
+  const eligibleTokens = tokens.filter((token) => token.length >= 4);
+  if (!eligibleTokens.length) return null;
+
+  // A word can be absent from legislation titles and still be valid civic language
+  // used in minutes or public comment. Never "correct" a term the corpus knows.
+  const knownRows = await sql.query(
+    `SELECT candidate.token
+     FROM unnest($1::text[]) AS candidate(token)
+     WHERE EXISTS (
+       SELECT 1 FROM legislative_items i
+       WHERE i.direct_search_vector @@ plainto_tsquery('english', candidate.token)
+     ) OR EXISTS (
+       SELECT 1 FROM pages p
+       WHERE p.search_vector @@ plainto_tsquery('english', candidate.token)
+     ) OR EXISTS (
+       SELECT 1 FROM public_comments c
+       WHERE c.search_vector @@ plainto_tsquery('english', candidate.token)
+     )`,
+    [[...new Set(eligibleTokens.map((token) => token.toLowerCase()))]],
+  );
+  const knownWords = new Set(knownRows.map((row) => String(row.token).toLowerCase()));
   const candidates = await sql.query(
-    `SELECT DISTINCT lower(word) AS word
+    `SELECT lower(word) AS word, count(*)::int AS frequency
      FROM legislative_items i,
        LATERAL regexp_split_to_table(i.title, '[^[:alnum:]'']+') AS word
      WHERE length(word) BETWEEN 4 AND 24
        AND lower(left(word, 1)) = ANY($1::text[])
+     GROUP BY lower(word)
+     HAVING count(*) >= 2
+     ORDER BY frequency DESC
      LIMIT 12000`,
-    [[...new Set(tokens.filter((token) => token.length >= 4).map((token) => token[0].toLowerCase()))]],
+    [[...new Set(eligibleTokens.map((token) => token[0].toLowerCase()))]],
   );
-  const words = candidates.map((row: Record<string, unknown>) => row.word as string);
+  const words = candidates.map((row: Record<string, unknown>) => ({
+    word: row.word as string,
+    frequency: Number(row.frequency),
+  }));
   let changed = false;
   const corrected = tokens.map((token) => {
-    if (token.length < 4 || words.includes(token.toLowerCase())) return token;
+    if (token.length < 4 || knownWords.has(token.toLowerCase())) return token;
     const matches = words
-      .filter((word) => Math.abs(word.length - token.length) <= 1)
-      .map((word) => ({ word, distance: damerauLevenshtein(token.toLowerCase(), word) }))
+      .filter(({ word }) => Math.abs(word.length - token.length) <= 1)
+      .map(({ word, frequency }) => ({ word, frequency, distance: damerauLevenshtein(token.toLowerCase(), word) }))
       .filter((match) => match.distance <= 1)
-      .sort((a, b) => a.distance - b.distance || a.word.localeCompare(b.word));
-    if (!matches[0]) return token;
+      .sort((a, b) => a.distance - b.distance || b.frequency - a.frequency || a.word.localeCompare(b.word));
+    const best = matches[0];
+    const runnerUp = matches[1];
+    const isUnambiguous = best && best.frequency >= 2 && (!runnerUp || best.frequency >= runnerUp.frequency * 3);
+    if (!isUnambiguous) return token;
     changed = true;
-    return matches[0].word;
+    return best.word;
   });
   return changed ? corrected.join(" ") : null;
 }
