@@ -12,7 +12,7 @@ const LATEST_ARCHIVE_YEAR = 2026;
 const tabs: Array<{ value: SearchResultType; label: string }> = [
   { value: "all", label: "All" }, { value: "legislation", label: "Legislation" },
   { value: "votes", label: "Votes" }, { value: "comments", label: "Public comments" },
-  { value: "pages", label: "PDF text" },
+  { value: "pages", label: "Document text" },
 ];
 
 interface FilterState {
@@ -132,13 +132,13 @@ export function SearchApp() {
 }
 
 function ResultRow({ result, index, query }: { result: SearchResult; index: number; query: string }) {
-  const label = { legislation: "LEGISLATION", votes: "VOTE RECORD", comments: "PUBLIC COMMENT", pages: "PDF TEXT" }[result.resultType ?? "pages"];
+  const label = { legislation: "LEGISLATION", votes: "VOTE RECORD", comments: "PUBLIC COMMENT", pages: "DOCUMENT TEXT" }[result.resultType ?? "pages"];
   return <li><div className="result-index">{String(index + 1).padStart(2, "0")}</div><article>
     <div className="result-labels"><span>{label}</span><time dateTime={result.meetingDate}>{formatDate(result.meetingDate)}</time>{result.fileNumber ? <span>FILE {result.fileNumber}</span> : <span>{result.kind} · p. {result.page}</span>}{result.groupCount && result.groupCount > 1 ? <span>{result.groupCount} appearances</span> : null}</div>
     <h2><a href={result.transcriptUrl}>{result.title}</a></h2>
     {result.action && <div className="vote-evidence"><strong>{result.recordedPosition ? `${result.recordedPosition.toUpperCase()} · ` : ""}{humanize(result.actionType ?? "vote")}</strong><span>{shorten(result.action, 240)}</span>{result.isFinal ? <em>FINAL</em> : null}</div>}
     <p><HighlightedText text={result.snippet} query={query} /></p><ResultFacts result={result} />
-    <div className="result-source-links"><a href={result.transcriptUrl}>{result.fileNumber ? `STRUCTURED RECORD, FILE ${result.fileNumber} →` : `EXTRACTED TEXT, PAGE ${result.page} →`}</a><a href={result.officialUrl} target="_blank" rel="noreferrer">OFFICIAL PDF ↗</a></div>
+    <div className="result-source-links"><a href={result.transcriptUrl}>{result.fileNumber ? `STRUCTURED RECORD, FILE ${result.fileNumber} →` : `EXTRACTED TEXT, PAGE ${result.page} →`}</a><a href={result.officialUrl} target="_blank" rel="noreferrer">OFFICIAL SOURCE ↗</a></div>
     <div className="source-url">{shortUrl(result.transcriptUrl)}</div>
   </article></li>;
 }
@@ -166,7 +166,7 @@ function markdownUrl(query: string, filters: FilterState) { return `/api/search.
 function facetCount(response: SearchResponse, type: SearchResultType) {
   const activeType = response.filters.type ?? "all";
   if (activeType !== "all" && type !== activeType) return null;
-  return type === "all" ? response.returned : response.facets?.[type] ?? 0;
+  return type === activeType ? Math.max(response.total, response.returned) : null;
 }
 function parseType(value: string | null): SearchResultType { return value && ["all", "legislation", "votes", "comments", "pages"].includes(value) ? value as SearchResultType : "all"; }
 function years() { return Array.from({ length: LATEST_ARCHIVE_YEAR - EARLIEST_ARCHIVE_YEAR + 1 }, (_, index) => LATEST_ARCHIVE_YEAR - index); }

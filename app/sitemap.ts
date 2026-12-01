@@ -22,7 +22,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     })),
     ...documents.map((document) => ({
       url: `${baseUrl}${document.transcriptPath}`,
-      lastModified: new Date(`${document.meetingDate}T00:00:00Z`),
+      lastModified: document.updatedAt ?? undefined,
       changeFrequency: "monthly" as const,
       priority: 0.6,
     })),

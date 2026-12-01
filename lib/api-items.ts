@@ -110,6 +110,7 @@ function errorResponse(message: string, markdown: boolean) {
 
 function publicHeaders() {
   return {
+    Vary: "Accept",
     "Access-Control-Allow-Origin": "*",
     "Cache-Control": "public, s-maxage=300, stale-while-revalidate=3600",
     "X-Robots-Tag": "noindex, follow",

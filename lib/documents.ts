@@ -7,6 +7,7 @@ import type { RollCall } from "./item-types";
 import type { DocumentKind } from "./types";
 
 export interface ArchiveDocument {
+  updatedAt?: string;
   id: string;
   meetingDate: string;
   year: number;
@@ -44,6 +45,7 @@ export interface DocumentEvidence extends ArchiveDocument {
 }
 
 interface DatabaseRow {
+  updated_at?: string;
   id: string;
   meeting_date: string;
   year: number;
@@ -79,6 +81,7 @@ export async function listDocuments(): Promise<ArchiveDocument[]> {
       SELECT
         id::text,
         meeting_date::text,
+        greatest(indexed_at, cataloged_at)::timestamptz AS updated_at,
         year,
         kind,
         title,
@@ -92,6 +95,7 @@ export async function listDocuments(): Promise<ArchiveDocument[]> {
   )) as DatabaseRow[];
 
   return rows.map((row) => ({
+    updatedAt: row.updated_at,
     id: row.id,
     meetingDate: row.meeting_date,
     year: row.year,

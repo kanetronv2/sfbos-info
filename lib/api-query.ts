@@ -235,6 +235,7 @@ function errorResponse(message: string, markdown: boolean) {
 
 function publicHeaders() {
   return {
+    Vary: "Accept",
     "Access-Control-Allow-Origin": "*",
     "Cache-Control": "public, s-maxage=300, stale-while-revalidate=3600",
     Link: '</llms.txt>; rel="describedby", </openapi.yaml>; rel="service-desc"; type="application/yaml"',

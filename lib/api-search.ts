@@ -111,6 +111,7 @@ function errorResponse(message: string, markdown: boolean) {
 
 function publicHeaders() {
   return {
+    Vary: "Accept",
     "Access-Control-Allow-Origin": "*",
     "Cache-Control": "public, s-maxage=300, stale-while-revalidate=60",
     "X-Robots-Tag": "noindex, follow",
@@ -162,14 +163,14 @@ function toMarkdown(response: SearchResponse) {
       `- Meeting date: ${result.meetingDate}`,
       `- Document: ${result.kind}`,
       `- Result type: ${result.resultType ?? "page"}`,
-      `- PDF page: ${result.page}`,
+      `- Source page: ${result.page}`,
       result.fileNumber ? `- Structured legislative record: File ${result.fileNumber}` : null,
       result.recordedPosition ? `- Recorded position: ${result.recordedPosition}` : null,
       result.action ? `- Action: ${result.action.replace(/\s+/g, " ").trim()}` : null,
       result.extracted?.housingUnits.length ? `- Housing-unit counts: ${result.extracted.housingUnits.join(", ")}` : null,
       result.extracted?.addresses.length ? `- Addresses: ${result.extracted.addresses.join("; ")}` : null,
       `- [Focused Markdown excerpt](${result.markdownUrl})`,
-      `- [Official source PDF](${result.officialUrl})`,
+      `- [Official City source](${result.officialUrl})`,
       "",
       `> ${result.snippet.replace(/\n/g, " ")}`,
       "",
